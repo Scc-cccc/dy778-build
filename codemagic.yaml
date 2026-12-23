@@ -1,0 +1,28 @@
+workflows:
+  dy778-dylib:
+    name: DY778 Dylib
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Clone upstream and compile dylib
+        script: |
+          set -e
+          git clone --depth 1 https://github.com/jijiang2333/DY778.git upstream
+          cd upstream
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"; xcrun clang --version; ls Sources | wc -l
+          FW=""
+          for f in AudioToolbox CoreGraphics Security UIKit Foundation QuartzCore WebKit AVKit AVFoundation CoreMedia Photos QuickLook UserNotifications ImageIO JavaScriptCore UniformTypeIdentifiers; do FW="$FW -framework $f"; done
+          for ARCH in arm64 arm64e; do
+            xcrun clang -target $ARCH-apple-ios14.0 -isysroot "$SDK" -dynamiclib -fobjc-arc -O2 \
+              -Wno-unused-parameter -Wno-deprecated-declarations -ISources \
+              -DDY778_BUILD_TIME='"2026-12-23"' \
+              Sources/*.m $FW -lsqlite3 -lz -lobjc -o ../DY778-$ARCH.dylib
+          done
+          cd ..
+          lipo -create DY778-arm64.dylib DY778-arm64e.dylib -output DY778.dylib
+          file DY778.dylib; ls -lh DY778.dylib
+    artifacts:
+      - DY778.dylib
